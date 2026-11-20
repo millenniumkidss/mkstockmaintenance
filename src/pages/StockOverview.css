@@ -383,3 +383,261 @@
     width: 100%;
   }
 }
+
+.stock-size-section {
+  margin-top: 22px;
+  padding: 18px;
+  border: 1px solid #e2e8e5;
+  border-radius: 12px;
+  background: #fbfdfb;
+}
+
+.stock-size-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.stock-size-heading h3 {
+  margin: 0 0 5px;
+  font-size: 17px;
+}
+
+.stock-size-heading p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.stock-size-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: end;
+  gap: 14px;
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e5ebe7;
+}
+
+.stock-size-row .stock-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.stock-size-row input {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #d5ded9;
+  border-radius: 7px;
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.stock-add-size-button,
+.stock-remove-size-button {
+  min-height: 40px;
+  padding: 9px 14px;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.stock-add-size-button {
+  color: white;
+  background: #199f61;
+}
+
+.stock-add-size-button:hover {
+  background: #148650;
+}
+
+.stock-remove-size-button {
+  color: #b42318;
+  background: #feeceb;
+}
+
+.stock-variant-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 240px;
+}
+
+.stock-variant-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 9px;
+  border: 1px solid #e2e8e5;
+  border-radius: 8px;
+  background: #fbfdfb;
+}
+
+.stock-variant-label {
+  font-weight: 600;
+  min-width: 65px;
+}
+
+.stock-variant-row strong {
+  margin-right: auto;
+}
+
+@media (max-width: 650px) {
+  .stock-size-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .stock-size-row {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .stock-remove-size-button {
+    justify-self: start;
+  }
+}
+
+/* Add Item form layout */
+.issue-add-item-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr auto;
+  gap: 16px;
+  align-items: end;
+}
+
+/* Labels */
+.issue-add-item-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+}
+
+/* Dropdown and input fields */
+.issue-add-item-grid input,
+.issue-add-item-grid select {
+  width: 100%;
+  height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #d5ded9;
+  border-radius: 8px;
+  background: #fff;
+  color: #333;
+  font-size: 14px;
+  outline: none;
+  box-sizing: border-box;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+/* Focus effect */
+.issue-add-item-grid input:focus,
+.issue-add-item-grid select:focus {
+  border-color: #199f61;
+  box-shadow: 0 0 0 3px rgba(25, 159, 97, 0.12);
+}
+
+/* Read-only available quantity */
+.issue-add-item-grid input[readonly] {
+  background: #f0f8f3;
+  color: #199f61;
+  font-weight: 600;
+  cursor: default;
+}
+
+/* Placeholder */
+.issue-add-item-grid input::placeholder {
+  color: #999;
+  font-weight: 400;
+}
+
+/* Add Item button */
+.issue-add-item-grid .issue-add-btn {
+  height: 44px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 8px;
+  background: #199f61;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+
+.issue-add-item-grid .issue-add-btn:hover {
+  background: #147e4c;
+  transform: translateY(-1px);
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+  .issue-add-item-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Mobile */
+@media (max-width: 550px) {
+  .issue-add-item-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .issue-add-item-grid .issue-add-btn {
+    width: 100%;
+  }
+}
+
+/* Remarks textarea */
+.issue-full-width textarea {
+  width: 100%;
+  min-height: 100px;
+  padding: 12px 14px;
+  border: 1px solid #d5ded9;
+  border-radius: 8px;
+  background: #fff;
+  color: #333;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+  box-sizing: border-box;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+/* Focus effect */
+.issue-full-width textarea:focus {
+  border-color: #199f61;
+  box-shadow: 0 0 0 3px rgba(25, 159, 97, 0.12);
+}
+
+/* Placeholder */
+.issue-full-width textarea::placeholder {
+  color: #999;
+  font-weight: 400;
+}
+
+/* Remarks label */
+.issue-full-width {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+}

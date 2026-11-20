@@ -47,7 +47,7 @@ function IssueStock() {
   });
 
   const [currentItem, setCurrentItem] = useState({
-    itemName: "",
+    itemId: "",
     quantity: "",
   });
 
@@ -67,14 +67,15 @@ function IssueStock() {
   /*
    * ADD ITEM TO CURRENT DISPATCH
    */
+
   function addItemToDispatch() {
     setMessage("");
 
-    const itemName = currentItem.itemName.trim();
+    const itemId = currentItem.itemId;
     const quantity = Number(currentItem.quantity);
 
-    if (!itemName) {
-      setMessage("Please enter an item name.");
+    if (!itemId) {
+      setMessage("Please select an item and size.");
       return;
     }
 
@@ -84,21 +85,16 @@ function IssueStock() {
     }
 
     const matchedItem = items.find(
-      (item) => item.name.trim().toLowerCase() === itemName.toLowerCase(),
+      (item) => String(item.id) === String(itemId),
     );
 
     if (!matchedItem) {
-      setMessage(
-        `"${itemName}" is not available in Central Stock. Please add it in Stock Overview first.`,
-      );
+      setMessage("Selected item was not found in Central Stock.");
       return;
     }
 
     const availableQuantity = Number(matchedItem.quantity) || 0;
 
-    /*
-     * Check if same item is already added to this dispatch.
-     */
     const alreadyAdded = dispatchItems.find(
       (item) => String(item.itemId) === String(matchedItem.id),
     );
@@ -107,11 +103,9 @@ function IssueStock() {
       ? Number(alreadyAdded.quantity) || 0
       : 0;
 
-    const totalRequested = alreadyAddedQuantity + quantity;
-
-    if (totalRequested > availableQuantity) {
+    if (alreadyAddedQuantity + quantity > availableQuantity) {
       setMessage(
-        `Insufficient stock for ${matchedItem.name}. Available: ${availableQuantity} ${matchedItem.unit}.`,
+        `Insufficient stock for ${matchedItem.name} (Size: ${matchedItem.size || "Standard"}). Available: ${availableQuantity}.`,
       );
       return;
     }
@@ -122,7 +116,7 @@ function IssueStock() {
           String(item.itemId) === String(matchedItem.id)
             ? {
                 ...item,
-                quantity: item.quantity + quantity,
+                quantity: alreadyAddedQuantity + quantity,
               }
             : item,
         ),
@@ -133,14 +127,15 @@ function IssueStock() {
         {
           itemId: matchedItem.id,
           itemName: matchedItem.name,
-          unit: matchedItem.unit,
+          size: matchedItem.size || "Standard",
+          unit: matchedItem.unit || "Pieces",
           quantity,
         },
       ]);
     }
 
     setCurrentItem({
-      itemName: "",
+      itemId: "",
       quantity: "",
     });
   }
@@ -423,6 +418,7 @@ function IssueStock() {
           <tr>
             <td>${index + 1}</td>
             <td>${item.itemName}</td>
+            <td>${item.size || "Standard"}</td>
             <td>${item.quantity}</td>
             <td>${item.unit || "Pieces"}</td>
           </tr>
@@ -566,6 +562,7 @@ function IssueStock() {
             <tr>
               <th>#</th>
               <th>Item</th>
+              <th>Size</th>
               <th>Quantity</th>
               <th>Unit</th>
             </tr>
@@ -618,7 +615,9 @@ function IssueStock() {
 
     printDispatch(dispatches[0]);
   }
-
+  const selectedStockItem = items.find(
+    (item) => String(item.id) === String(currentItem.itemId),
+  );
   return (
     <div className="issue-stock-page">
       <div className="issue-stock-heading">
@@ -702,56 +701,71 @@ function IssueStock() {
             </label>
           </div>
 
-          <div className="issue-add-item-box">
-            <h3>Add Items</h3>
-
-            <div className="issue-add-item-grid">
-              <label>
-                Item Name *
-                <input
-                  type="text"
-                  value={currentItem.itemName}
-                  onChange={(e) =>
-                    setCurrentItem({
-                      ...currentItem,
-                      itemName: e.target.value,
-                    })
-                  }
-                  placeholder="Example: Chart Paper"
-                  list="stock-items-list"
-                />
-                <datalist id="stock-items-list">
-                  {items.map((item) => (
-                    <option key={item.id} value={item.name} />
-                  ))}
-                </datalist>
-              </label>
-
-              <label>
-                Quantity *
-                <input
-                  type="number"
-                  min="1"
-                  step="any"
-                  value={currentItem.quantity}
-                  onChange={(e) =>
-                    setCurrentItem({
-                      ...currentItem,
-                      quantity: e.target.value,
-                    })
-                  }
-                  placeholder="Enter quantity"
-                />
-              </label>
-
-              <button
-                type="button"
-                className="issue-add-btn"
-                onClick={addItemToDispatch}
+          <div className="issue-add-item-grid">
+            <label>
+              Select Item & Size *
+              <select
+                value={currentItem.itemId}
+                onChange={(e) =>
+                  setCurrentItem({
+                    ...currentItem,
+                    itemId: e.target.value,
+                  })
+                }
+                required
               >
-                + Add Item
-              </button>
-            </div>
+                <option value="">Choose item and size</option>
+
+                {items.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} — Size: {item.size || "Standard"}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              Available Quantity
+              <input
+                type="text"
+                value={
+                  selectedStockItem
+                    ? `${Number(selectedStockItem.quantity) || 0} ${selectedStockItem.unit || "Pieces"}`
+                    : "Select an item first"
+                }
+                readOnly
+              />
+            </label>
+
+            <label>
+              Issue Quantity *
+              <input
+                type="number"
+                min="1"
+                step="1"
+                max={
+                  selectedStockItem
+                    ? Number(selectedStockItem.quantity) || 0
+                    : undefined
+                }
+                value={currentItem.quantity}
+                onChange={(e) =>
+                  setCurrentItem({
+                    ...currentItem,
+                    quantity: e.target.value,
+                  })
+                }
+                placeholder="Enter quantity"
+              />
+            </label>
+
+            <button
+              type="button"
+              className="issue-add-btn"
+              onClick={addItemToDispatch}
+            >
+              + Add Item
+            </button>
           </div>
 
           {dispatchItems.length > 0 && (
