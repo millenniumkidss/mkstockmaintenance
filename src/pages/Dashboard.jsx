@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
 import "./Dashboard.css";
-import { api } from "../utils/api";
 
 const BRANCHES = [
   "Khamla",
@@ -10,24 +9,56 @@ const BRANCHES = [
   "Manewada",
 ];
 
+const STOCK_ITEMS_KEY = "mk_stock_items";
+const STOCK_MOVEMENTS_KEY = "mk_stock_movements";
+const STOCK_PURCHASES_KEY = "mk_stock_purchases";
+const BRANCH_STOCK_KEY = "mk_branch_stock";
+
+function readStorage(key) {
+  try {
+    const data = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+function getItemId(value) {
+  return String(value ?? "");
+}
+
+function getMovementDate(record) {
+  return (
+    record.date ||
+    record.createdAt ||
+    record.timestamp ||
+    record.transactionDate ||
+    record.created_date ||
+    ""
+  );
+}
+
 function formatRelativeDate(dateValue) {
   if (!dateValue) return "";
 
   const date = new Date(dateValue);
 
-  if (Number.isNaN(date.getTime())) return dateValue;
+  if (Number.isNaN(date.getTime())) {
+    return dateValue;
+  }
 
   const now = new Date();
+
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
   const movementDay = new Date(
     date.getFullYear(),
     date.getMonth(),
     date.getDate(),
   );
 
-  const difference = Math.floor(
-    (today.getTime() - movementDay.getTime()) / (1000 * 60 * 60 * 24),
-  );
+  const difference =
+    (today.getTime() - movementDay.getTime()) / (1000 * 60 * 60 * 24);
 
   if (difference === 0) return "Today";
   if (difference === 1) return "Yesterday";
@@ -40,57 +71,59 @@ function formatRelativeDate(dateValue) {
 
 function Dashboard() {
   const [items, setItems] = useState([]);
+  const [movements, setMovements] = useState([]);
   const [purchases, setPurchases] = useState([]);
-  const [dispatches, setDispatches] = useState([]);
-  const [returns, setReturns] = useState([]);
   const [branchStock, setBranchStock] = useState([]);
-  const [requirements, setRequirements] = useState([]);
-  const [loading, setLoading] = useState(true);
 
-  // LOAD DATA FROM MYSQL BACKEND
-  const loadDashboardData = async () => {
-    setLoading(true);
-
-    try {
-      const results = await Promise.allSettled([
-        api.get("/items"),
-        api.get("/purchases"),
-        api.get("/dispatches"),
-        api.get("/returns"),
-        api.get("/branch-stock"),
-        api.get("/requirements"),
-      ]);
-
-      const getData = (result, name) => {
-        if (result.status === "fulfilled") {
-          return Array.isArray(result.value) ? result.value : [];
-        }
-
-        console.error(`Unable to load ${name}:`, result.reason);
-        return [];
-      };
-
-      setItems(getData(results[0], "items"));
-      setPurchases(getData(results[1], "purchases"));
-      setDispatches(getData(results[2], "dispatches"));
-      setReturns(getData(results[3], "returns"));
-      setBranchStock(getData(results[4], "branch stock"));
-      setRequirements(getData(results[5], "requirements"));
-    } catch (error) {
-      console.error("Dashboard loading error:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
+  function loadDashboardData() {
+    setItems(readStorage(STOCK_ITEMS_KEY));
+    setMovements(readStorage(STOCK_MOVEMENTS_KEY));
+    setPurchases(readStorage(STOCK_PURCHASES_KEY));
+    setBranchStock(readStorage(BRANCH_STOCK_KEY));
+  }
 
   useEffect(() => {
     loadDashboardData();
+
+    function handleStockUpdate() {
+      loadDashboardData();
+    }
+
+    function handleStorageChange(event) {
+      if (
+        event.key === null ||
+        [
+          STOCK_ITEMS_KEY,
+          STOCK_MOVEMENTS_KEY,
+          STOCK_PURCHASES_KEY,
+          BRANCH_STOCK_KEY,
+        ].includes(event.key)
+      ) {
+        loadDashboardData();
+      }
+    }
+
+    window.addEventListener("stockUpdated", handleStockUpdate);
+    window.addEventListener("storage", handleStorageChange);
+    window.addEventListener("focus", loadDashboardData);
+
+    return () => {
+      window.removeEventListener("stockUpdated", handleStockUpdate);
+      window.removeEventListener("storage", handleStorageChange);
+      window.removeEventListener("focus", loadDashboardData);
+    };
   }, []);
 
+  // --------------------------------------------------
   // TOTAL ITEMS
+  // --------------------------------------------------
+
   const totalItems = items.length;
 
+  // --------------------------------------------------
   // TOTAL CENTRAL STOCK
+  // --------------------------------------------------
+
   const totalStock = useMemo(() => {
     return items.reduce(
       (total, item) => total + (Number(item.quantity) || 0),
@@ -98,7 +131,10 @@ function Dashboard() {
     );
   }, [items]);
 
+  // --------------------------------------------------
   // LOW STOCK
+  // --------------------------------------------------
+
   const lowStockItems = useMemo(() => {
     return items
       .filter((item) => {
@@ -110,15 +146,10 @@ function Dashboard() {
       .sort((a, b) => (Number(a.quantity) || 0) - (Number(b.quantity) || 0));
   }, [items]);
 
-  // PENDING REQUIREMENTS
-  const pendingRequirements = useMemo(() => {
-    return requirements.filter(
-      (requirement) =>
-        String(requirement.status || "").toLowerCase() === "pending",
-    );
-  }, [requirements]);
-
+  // --------------------------------------------------
   // BRANCH STOCK
+  // --------------------------------------------------
+
   const branchSummary = useMemo(() => {
     return BRANCHES.map((branch) => {
       const records = branchStock.filter((record) => record.branch === branch);
@@ -128,62 +159,132 @@ function Dashboard() {
         0,
       );
 
-      return { branch, totalQuantity };
+      return {
+        branch,
+        totalQuantity,
+      };
     });
   }, [branchStock]);
 
-  // RECENT TRANSACTIONS
+  // --------------------------------------------------
+  // RECENT MOVEMENTS
+  // --------------------------------------------------
+
   const recentMovements = useMemo(() => {
-    const purchaseRows = purchases.map((purchase, index) => ({
-      id: `purchase-${purchase.id || index}`,
-      itemName: purchase.itemName || "Unknown Item",
-      type: "Purchase",
-      branch: "Central Stock",
-      quantity: Math.abs(Number(purchase.quantity) || 0),
-      icon: "↓",
-      iconClass: "purchase",
-      quantityClass: "positive",
-      date: purchase.date || "",
-    }));
+    const itemMap = new Map(items.map((item) => [getItemId(item.id), item]));
 
-    const dispatchRows = dispatches.flatMap((dispatch, index) =>
-      (dispatch.items || []).map((item, itemIndex) => ({
-        id: `dispatch-${dispatch.id || index}-${item.id || itemIndex}`,
-        itemName: item.itemName || "Unknown Item",
-        type: "Issued",
-        branch: dispatch.branch || "Branch",
-        quantity: -Math.abs(Number(item.quantity) || 0),
-        icon: "↑",
-        iconClass: "issue",
-        quantityClass: "negative",
-        date: dispatch.date || "",
-      })),
-    );
+    const movementRows = movements.map((movement, index) => {
+      const item = itemMap.get(
+        getItemId(movement.itemId ?? movement.stockItemId ?? movement.id),
+      );
 
-    const returnRows = returns.map((record, index) => ({
-      id: `return-${record.id || index}`,
-      itemName: record.itemName || "Unknown Item",
-      type: "Returned",
-      branch: record.branch || "Central Stock",
-      quantity: Math.abs(Number(record.quantity) || 0),
-      icon: "↩",
-      iconClass: "return",
-      quantityClass: "positive",
-      date: record.date || "",
-    }));
+      const quantity = Number(
+        movement.quantity ?? movement.qty ?? movement.change ?? 0,
+      );
 
-    return [...purchaseRows, ...dispatchRows, ...returnRows]
+      const rawType = String(
+        movement.type ??
+          movement.transactionType ??
+          movement.action ??
+          "Movement",
+      );
+
+      const typeLower = rawType.toLowerCase();
+
+      let type = "Movement";
+      let icon = "↔";
+      let iconClass = "purchase";
+      let quantityClass = quantity >= 0 ? "positive" : "negative";
+
+      if (
+        typeLower.includes("purchase") ||
+        typeLower.includes("add") ||
+        typeLower.includes("received")
+      ) {
+        type = "Purchase";
+        icon = "↓";
+        iconClass = "purchase";
+        quantityClass = "positive";
+      } else if (
+        typeLower.includes("issue") ||
+        typeLower.includes("dispatch")
+      ) {
+        type = "Issued";
+        icon = "↑";
+        iconClass = "issue";
+        quantityClass = "negative";
+      } else if (typeLower.includes("return")) {
+        type = "Returned";
+        icon = "↩";
+        iconClass = "return";
+        quantityClass = "positive";
+      }
+
+      const branch =
+        movement.branch ||
+        movement.location ||
+        movement.toBranch ||
+        movement.fromBranch ||
+        "Central Stock";
+
+      return {
+        id: movement.id || `${type}-${index}`,
+        itemName:
+          item?.name || movement.itemName || movement.name || "Unknown Item",
+        type,
+        branch,
+        quantity,
+        icon,
+        iconClass,
+        quantityClass,
+        date: getMovementDate(movement),
+      };
+    });
+
+    const purchaseRows = purchases.map((purchase, index) => {
+      const item = itemMap.get(
+        getItemId(purchase.itemId ?? purchase.stockItemId ?? purchase.id),
+      );
+
+      const quantity = Number(purchase.quantity ?? purchase.qty ?? 0);
+
+      return {
+        id: purchase.id || `purchase-${index}`,
+        itemName:
+          item?.name || purchase.itemName || purchase.name || "Unknown Item",
+        type: "Purchase",
+        branch: "Central Stock",
+        quantity,
+        icon: "↓",
+        iconClass: "purchase",
+        quantityClass: "positive",
+        date: getMovementDate(purchase),
+      };
+    });
+
+    return [...movementRows, ...purchaseRows]
       .sort((a, b) => {
         const dateA = new Date(a.date).getTime() || 0;
         const dateB = new Date(b.date).getTime() || 0;
+
         return dateB - dateA;
       })
       .slice(0, 5);
-  }, [purchases, dispatches, returns]);
+  }, [items, movements, purchases]);
+
+  // --------------------------------------------------
+  // TOTAL BRANCH STOCK
+  // --------------------------------------------------
+
+  const totalBranchStock = branchSummary.reduce(
+    (total, branch) => total + branch.totalQuantity,
+    0,
+  );
 
   return (
     <div className="dashboard">
       {/* PAGE HEADER */}
+
       <div className="dashboard-header">
         <div>
           <h1>Good Morning, Admin 👋</h1>
@@ -200,56 +301,78 @@ function Dashboard() {
         </div>
       </div>
 
-      {loading && <p>Loading dashboard data...</p>}
-
       {/* STATISTICS CARDS */}
+
       <div className="stats-grid">
+        {/* TOTAL ITEMS */}
+
         <div className="stat-card">
           <div className="stat-icon green">📦</div>
+
           <div className="stat-content">
             <span>Total Items</span>
+
             <h2>{totalItems.toLocaleString("en-IN")}</h2>
+
             <small>Items in inventory</small>
           </div>
         </div>
 
+        {/* TOTAL STOCK */}
+
         <div className="stat-card">
           <div className="stat-icon blue">📊</div>
+
           <div className="stat-content">
             <span>Total Stock</span>
+
             <h2>{totalStock.toLocaleString("en-IN")}</h2>
+
             <small>Available quantity</small>
           </div>
         </div>
 
+        {/* PENDING REQUESTS */}
+
         <div className="stat-card">
           <div className="stat-icon orange">📝</div>
+
           <div className="stat-content">
             <span>Pending Requests</span>
-            <h2>{pendingRequirements.length}</h2>
+
+            <h2>0</h2>
+
             <small>Need your attention</small>
           </div>
         </div>
 
+        {/* LOW STOCK */}
+
         <div className="stat-card">
           <div className="stat-icon red">⚠️</div>
+
           <div className="stat-content">
             <span>Low Stock</span>
+
             <h2>{lowStockItems.length}</h2>
+
             <small>Items need restocking</small>
           </div>
         </div>
       </div>
 
       {/* MAIN DASHBOARD GRID */}
+
       <div className="dashboard-grid">
         {/* RECENT TRANSACTIONS */}
+
         <div className="dashboard-card transactions-card">
           <div className="card-header">
             <div>
               <h3>Recent Stock Movements</h3>
               <p>Latest inventory transactions</p>
             </div>
+
             <button className="view-btn">View All</button>
           </div>
 
@@ -263,6 +386,7 @@ function Dashboard() {
 
                   <div className="transaction-info">
                     <strong>{movement.itemName}</strong>
+
                     <span>
                       {movement.type} • {movement.branch}
                     </span>
@@ -290,12 +414,14 @@ function Dashboard() {
         </div>
 
         {/* LOW STOCK */}
+
         <div className="dashboard-card">
           <div className="card-header">
             <div>
               <h3>Low Stock Alert</h3>
               <p>Items that need attention</p>
             </div>
+
             <span className="alert-count">{lowStockItems.length}</span>
           </div>
 
@@ -305,6 +431,7 @@ function Dashboard() {
                 <div className="low-stock-item" key={item.id}>
                   <div className="item-info">
                     <strong>{item.name}</strong>
+
                     <span>{item.category}</span>
                   </div>
 
@@ -312,6 +439,7 @@ function Dashboard() {
                     <strong>
                       {Number(item.quantity || 0).toLocaleString("en-IN")}
                     </strong>
+
                     <span>Left</span>
                   </div>
                 </div>
@@ -331,14 +459,17 @@ function Dashboard() {
       </div>
 
       {/* BOTTOM GRID */}
+
       <div className="bottom-grid">
         {/* BRANCH STOCK */}
+
         <div className="dashboard-card">
           <div className="card-header">
             <div>
               <h3>Branch Stock</h3>
               <p>Current stock by branch</p>
             </div>
+
             <button className="view-btn">View All</button>
           </div>
 
@@ -347,6 +478,7 @@ function Dashboard() {
               <div className="branch-row" key={branch.branch}>
                 <div className="branch-name">
                   <div className="branch-icon">🏫</div>
+
                   <div>
                     <strong>{branch.branch}</strong>
                     <span>Branch</span>
@@ -362,38 +494,25 @@ function Dashboard() {
         </div>
 
         {/* PENDING REQUIREMENTS */}
+
         <div className="dashboard-card">
           <div className="card-header">
             <div>
               <h3>Pending Requirements</h3>
               <p>Latest branch requests</p>
             </div>
-            <span className="pending-badge">
-              {pendingRequirements.length} Pending
-            </span>
+
+            <span className="pending-badge">0 Pending</span>
           </div>
 
           <div className="requirement-list">
-            {pendingRequirements.length > 0 ? (
-              pendingRequirements.slice(0, 5).map((requirement) => (
-                <div className="requirement-row" key={requirement.id}>
-                  <div className="requirement-info">
-                    <strong>{requirement.itemName || "Requested Item"}</strong>
-                    <span>
-                      {requirement.branch} • Qty:{" "}
-                      {requirement.requiredQuantity || 0}
-                    </span>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="requirement-row">
-                <div className="requirement-info">
-                  <strong>No pending requirements</strong>
-                  <span>Branch requirements will appear here.</span>
-                </div>
+            <div className="requirement-row">
+              <div className="requirement-info">
+                <strong>No pending requirements</strong>
+
+                <span>Branch requirements will appear here.</span>
               </div>
-            )}
+            </div>
           </div>
 
           <button className="full-width-btn">Manage Requirements</button>
