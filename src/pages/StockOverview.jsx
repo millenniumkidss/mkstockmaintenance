@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from "react";
 import "./StockOverview.css";
-import { getItems, saveItems } from "../utils/stockStorage";
 
-const STORAGE_KEY = "mk_stock_items";
+import { api } from "../utils/api";
 
 const CATEGORIES = ["Stationery", "Cleaning", "Student", "Office"];
 
@@ -73,28 +72,54 @@ function normalizeSize(size) {
 export default function StockOverview() {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
-  const [items, setItems] = useState(() => readItemsFromStorage());
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
 
+  // useEffect(() => {
+  //   const refreshItems = () => setItems(readItemsFromStorage());
+
+  //   const handleStorage = (event) => {
+  //     if (event.key === STORAGE_KEY) refreshItems();
+  //   };
+
+  //   window.addEventListener("stockUpdated", refreshItems);
+  //   window.addEventListener("focus", refreshItems);
+  //   window.addEventListener("storage", handleStorage);
+
+  //   return () => {
+  //     window.removeEventListener("stockUpdated", refreshItems);
+  //     window.removeEventListener("focus", refreshItems);
+  //     window.removeEventListener("storage", handleStorage);
+  //   };
+  // }, []);
+
   useEffect(() => {
-    const refreshItems = () => setItems(readItemsFromStorage());
-
-    const handleStorage = (event) => {
-      if (event.key === STORAGE_KEY) refreshItems();
-    };
-
-    window.addEventListener("stockUpdated", refreshItems);
-    window.addEventListener("focus", refreshItems);
-    window.addEventListener("storage", handleStorage);
-
-    return () => {
-      window.removeEventListener("stockUpdated", refreshItems);
-      window.removeEventListener("focus", refreshItems);
-      window.removeEventListener("storage", handleStorage);
-    };
+    loadItems();
   }, []);
+
+  const loadItems = async () => {
+    try {
+      const data = await api.get("/items");
+
+      setItems(
+        data.map((item) => ({
+          ...item,
+          category: normalizeCategory(item.category),
+          size: item.size || "",
+          quantity: Number(item.quantity) || 0,
+          minimumStock: Number(item.minimumStock) || 0,
+        })),
+      );
+    } catch (error) {
+      console.error("Error loading items:", error);
+      alert("Unable to load items from the server.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const groupedItems = Object.values(
     items.reduce((groups, item) => {
@@ -195,7 +220,142 @@ export default function StockOverview() {
     }));
   };
 
-  const handleSubmit = (event) => {
+  // const handleSubmit = (event) => {
+  //   event.preventDefault();
+
+  //   const itemName = form.name.trim();
+
+  //   if (!itemName) {
+  //     alert("Please enter an item name.");
+  //     return;
+  //   }
+
+  //   if (!form.sizes.length) {
+  //     alert("Please add at least one size and quantity.");
+  //     return;
+  //   }
+
+  //   const preparedSizes = form.sizes.map((row) => ({
+  //     size: String(row.size || "").trim(),
+  //     quantity: Number(row.quantity),
+  //   }));
+
+  //   if (
+  //     preparedSizes.some(
+  //       (row) =>
+  //         row.quantity === "" ||
+  //         !Number.isFinite(row.quantity) ||
+  //         row.quantity < 0,
+  //     )
+  //   ) {
+  //     alert("Please enter a valid quantity for every size.");
+  //     return;
+  //   }
+
+  //   const sizeKeys = preparedSizes.map((row) => normalizeSize(row.size));
+
+  //   if (new Set(sizeKeys).size !== sizeKeys.length) {
+  //     alert("You have entered the same size more than once.");
+  //     return;
+  //   }
+
+  //   const minimumStock = Math.max(0, Number(form.minimumStock) || 0);
+  //   const currentItems = readItemsFromStorage();
+
+  //   if (editingId !== null) {
+  //     const editedSize = preparedSizes[0];
+
+  //     const duplicate = currentItems.find(
+  //       (item) =>
+  //         String(item.id) !== String(editingId) &&
+  //         String(item.name || "")
+  //           .trim()
+  //           .toLowerCase() === itemName.toLowerCase() &&
+  //         normalizeCategory(item.category) === form.category &&
+  //         normalizeSize(item.size) === normalizeSize(editedSize.size),
+  //     );
+
+  //     if (duplicate) {
+  //       alert(
+  //         `Size "${editedSize.size || "Standard"}" already exists for this product.`,
+  //       );
+  //       return;
+  //     }
+
+  //     const updatedItems = currentItems.map((item) =>
+  //       String(item.id) === String(editingId)
+  //         ? {
+  //             ...item,
+  //             name: itemName,
+  //             category: form.category,
+  //             unit: form.unit,
+  //             size: editedSize.size,
+  //             quantity: editedSize.quantity,
+  //             minimumStock,
+  //           }
+  //         : item,
+  //     );
+
+  //     if (!saveItems(updatedItems)) {
+  //       alert("Unable to save changes. Please try again.");
+  //       return;
+  //     }
+
+  //     setItems(updatedItems);
+  //   } else {
+  //     const newVariants = preparedSizes.map((row) => ({
+  //       name: itemName,
+  //       category: form.category,
+  //       size: row.size,
+  //     }));
+
+  //     const duplicate = newVariants.find((newItem) =>
+  //       currentItems.some(
+  //         (existingItem) =>
+  //           String(existingItem.name || "")
+  //             .trim()
+  //             .toLowerCase() === newItem.name.toLowerCase() &&
+  //           normalizeCategory(existingItem.category) === newItem.category &&
+  //           normalizeSize(existingItem.size) === normalizeSize(newItem.size),
+  //       ),
+  //     );
+
+  //     if (duplicate) {
+  //       alert(
+  //         `Size "${duplicate.size || "Standard"}" already exists for "${itemName}". Please edit the existing item or use Add Stock to increase its quantity.`,
+  //       );
+  //       return;
+  //     }
+
+  //     const newItems = preparedSizes.map((row, index) => ({
+  //       id: Date.now() + index,
+  //       name: itemName,
+  //       category: form.category,
+  //       unit: form.unit,
+  //       size: row.size,
+  //       quantity: row.quantity,
+  //       minimumStock,
+  //     }));
+
+  //     const updatedItems = [...currentItems, ...newItems];
+
+  //     if (!saveItems(updatedItems)) {
+  //       alert("Unable to save items. Please try again.");
+  //       return;
+  //     }
+
+  //     setItems(updatedItems);
+  //   }
+
+  //   setForm({
+  //     ...emptyForm,
+  //     sizes: [createSizeRow()],
+  //   });
+  //   setEditingId(null);
+  //   setShowForm(false);
+  // };
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
     const itemName = form.name.trim();
@@ -217,10 +377,7 @@ export default function StockOverview() {
 
     if (
       preparedSizes.some(
-        (row) =>
-          row.quantity === "" ||
-          !Number.isFinite(row.quantity) ||
-          row.quantity < 0,
+        (row) => !Number.isFinite(row.quantity) || row.quantity < 0,
       )
     ) {
       alert("Please enter a valid quantity for every size.");
@@ -235,102 +392,80 @@ export default function StockOverview() {
     }
 
     const minimumStock = Math.max(0, Number(form.minimumStock) || 0);
-    const currentItems = readItemsFromStorage();
 
-    if (editingId !== null) {
-      const editedSize = preparedSizes[0];
+    try {
+      if (editingId !== null) {
+        const editedSize = preparedSizes[0];
 
-      const duplicate = currentItems.find(
-        (item) =>
-          String(item.id) !== String(editingId) &&
-          String(item.name || "")
-            .trim()
-            .toLowerCase() === itemName.toLowerCase() &&
-          normalizeCategory(item.category) === form.category &&
-          normalizeSize(item.size) === normalizeSize(editedSize.size),
+        await api.put(`/items/${editingId}`, {
+          name: itemName,
+          category: form.category,
+          unit: form.unit,
+          size: editedSize.size,
+          quantity: editedSize.quantity,
+          minimumStock,
+        });
+      } else {
+        for (const row of preparedSizes) {
+          await api.post("/items", {
+            name: itemName,
+            category: form.category,
+            unit: form.unit,
+            size: row.size,
+            quantity: row.quantity,
+            minimumStock,
+          });
+        }
+      }
+
+      await loadItems();
+
+      setForm({
+        ...emptyForm,
+        sizes: [createSizeRow()],
+      });
+
+      setEditingId(null);
+      setShowForm(false);
+
+      alert(
+        editingId !== null
+          ? "Item updated successfully!"
+          : "Items added successfully!",
       );
-
-      if (duplicate) {
-        alert(
-          `Size "${editedSize.size || "Standard"}" already exists for this product.`,
-        );
-        return;
-      }
-
-      const updatedItems = currentItems.map((item) =>
-        String(item.id) === String(editingId)
-          ? {
-              ...item,
-              name: itemName,
-              category: form.category,
-              unit: form.unit,
-              size: editedSize.size,
-              quantity: editedSize.quantity,
-              minimumStock,
-            }
-          : item,
-      );
-
-      if (!saveItems(updatedItems)) {
-        alert("Unable to save changes. Please try again.");
-        return;
-      }
-
-      setItems(updatedItems);
-    } else {
-      const newVariants = preparedSizes.map((row) => ({
-        name: itemName,
-        category: form.category,
-        size: row.size,
-      }));
-
-      const duplicate = newVariants.find((newItem) =>
-        currentItems.some(
-          (existingItem) =>
-            String(existingItem.name || "")
-              .trim()
-              .toLowerCase() === newItem.name.toLowerCase() &&
-            normalizeCategory(existingItem.category) === newItem.category &&
-            normalizeSize(existingItem.size) === normalizeSize(newItem.size),
-        ),
-      );
-
-      if (duplicate) {
-        alert(
-          `Size "${duplicate.size || "Standard"}" already exists for "${itemName}". Please edit the existing item or use Add Stock to increase its quantity.`,
-        );
-        return;
-      }
-
-      const newItems = preparedSizes.map((row, index) => ({
-        id: Date.now() + index,
-        name: itemName,
-        category: form.category,
-        unit: form.unit,
-        size: row.size,
-        quantity: row.quantity,
-        minimumStock,
-      }));
-
-      const updatedItems = [...currentItems, ...newItems];
-
-      if (!saveItems(updatedItems)) {
-        alert("Unable to save items. Please try again.");
-        return;
-      }
-
-      setItems(updatedItems);
+    } catch (error) {
+      console.error("Error saving item:", error);
+      alert("Unable to save item. Please check your backend.");
     }
-
-    setForm({
-      ...emptyForm,
-      sizes: [createSizeRow()],
-    });
-    setEditingId(null);
-    setShowForm(false);
   };
 
-  const handleDelete = (id) => {
+  // const handleDelete = (id) => {
+  //   const item = items.find((stockItem) => String(stockItem.id) === String(id));
+
+  //   if (!item) return;
+
+  //   const confirmed = window.confirm(
+  //     `Are you sure you want to delete "${item.name}" ${
+  //       item.size ? `- Size ${item.size}` : ""
+  //     } from Stock Overview?`,
+  //   );
+
+  //   if (!confirmed) return;
+
+  //   const currentItems = readItemsFromStorage();
+  //   const updatedItems = currentItems.filter(
+  //     (stockItem) => String(stockItem.id) !== String(id),
+  //   );
+
+  //   if (!saveItems(updatedItems)) {
+  //     alert("Unable to delete item. Please try again.");
+  //     return;
+  //   }
+
+  //   setItems(updatedItems);
+  // };
+
+  const handleDelete = async (id) => {
     const item = items.find((stockItem) => String(stockItem.id) === String(id));
 
     if (!item) return;
@@ -343,17 +478,14 @@ export default function StockOverview() {
 
     if (!confirmed) return;
 
-    const currentItems = readItemsFromStorage();
-    const updatedItems = currentItems.filter(
-      (stockItem) => String(stockItem.id) !== String(id),
-    );
-
-    if (!saveItems(updatedItems)) {
+    try {
+      await api.delete(`/items/${id}`);
+      await loadItems();
+      alert("Item deleted successfully!");
+    } catch (error) {
+      console.error("Error deleting item:", error);
       alert("Unable to delete item. Please try again.");
-      return;
     }
-
-    setItems(updatedItems);
   };
 
   const cancelForm = () => {

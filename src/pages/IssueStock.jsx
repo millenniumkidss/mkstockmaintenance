@@ -50,8 +50,18 @@ function IssueStock() {
     itemId: "",
     quantity: "",
   });
-
+  // search bar
   const [dispatchItems, setDispatchItems] = useState([]);
+  const [historyBranch, setHistoryBranch] = useState("");
+  const [historyDate, setHistoryDate] = useState("");
+
+  const filteredDispatches = dispatches.filter((dispatch) => {
+    const branchMatch = !historyBranch || dispatch.branch === historyBranch;
+
+    const dateMatch = !historyDate || dispatch.date === historyDate;
+
+    return branchMatch && dateMatch;
+  });
 
   function loadData() {
     setItems(getItems());
@@ -366,10 +376,10 @@ function IssueStock() {
       });
 
       setCurrentItem({
-        itemName: "",
+        itemId: "",
         quantity: "",
       });
-
+      setItemSearch("");
       setDispatchItems([]);
 
       setMessage(`Stock dispatch saved successfully for ${form.branch}.`);
@@ -874,6 +884,41 @@ function IssueStock() {
       </div>
 
       <div className="issue-stock-card">
+        <div className="dispatch-history-filters">
+          <label>
+            Filter by Branch
+            <select
+              value={historyBranch}
+              onChange={(e) => setHistoryBranch(e.target.value)}
+            >
+              <option value="">All Branches</option>
+              {BRANCHES.map((branch) => (
+                <option key={branch} value={branch}>
+                  {branch}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            Filter by Date
+            <input
+              type="date"
+              value={historyDate}
+              onChange={(e) => setHistoryDate(e.target.value)}
+            />
+          </label>
+
+          <button
+            type="button"
+            onClick={() => {
+              setHistoryBranch("");
+              setHistoryDate("");
+            }}
+          >
+            Reset Filters
+          </button>
+        </div>
         <div className="issue-history-heading">
           <div>
             <h2>Dispatch History</h2>
@@ -898,7 +943,8 @@ function IssueStock() {
 
             <tbody>
               {dispatches.length > 0 ? (
-                dispatches.map((dispatch) => (
+                // dispatches.map((dispatch) => (
+                filteredDispatches.map((dispatch) => (
                   <tr key={dispatch.id}>
                     <td>{dispatch.date}</td>
 
